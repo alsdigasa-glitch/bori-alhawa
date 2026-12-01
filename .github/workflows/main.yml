@@ -26,15 +26,46 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
+      - name: Build APK with retries
+        shell: bash
         run: |
+          set -e
+
           unzip -q Bori_AlHawa_Android_Project.zip -d project
-          ROOT=$(dirname "$(find project -name settings.gradle.kts -print -quit)")
-          test -n "$ROOT"
-          gradle -p "$ROOT" assembleDebug
+
+          ROOT="$(dirname "$(find project -name settings.gradle.kts -print -quit)")"
+
+          if [ -z "$ROOT" ] || [ ! -f "$ROOT/settings.gradle.kts" ]; then
+            echo "Android project folder not found"
+            exit 1
+          fi
+
+          BUILD_OK=0
+
+          for attempt in 1 2 3; do
+            echo "Build attempt $attempt of 3"
+
+            if gradle -p "$ROOT" assembleDebug; then
+              BUILD_OK=1
+              break
+            fi
+
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build failed. Waiting before retry..."
+              sleep $((attempt * 60))
+            fi
+          done
+
+          if [ "$BUILD_OK" -ne 1 ]; then
+            echo "All build attempts failed"
+            exit 1
+          fi
+
           mkdir -p artifacts
+
           find project -type f -path '*/build/outputs/apk/debug/*.apk' -exec cp {} artifacts/ \;
-          test -n "$(ls artifacts/*.apk)"
+
+          test -n "$(find artifacts -name '*.apk' -print -quit)"
 
       - name: Save APK
         uses: actions/upload-artifact@v4
