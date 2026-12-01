@@ -1,0 +1,43 @@
+
+name: Build Bori AlHawa APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get project files
+        uses: actions/checkout@v4
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: |
+          unzip -q Bori_AlHawa_Android_Project.zip -d project
+          ROOT=$(dirname "$(find project -name settings.gradle.kts -print -quit)")
+          test -n "$ROOT"
+          gradle -p "$ROOT" assembleDebug
+          mkdir -p artifacts
+          find project -type f -path '*/build/outputs/apk/debug/*.apk' -exec cp {} artifacts/ \;
+          test -n "$(ls artifacts/*.apk)"
+
+      - name: Save APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bori-AlHawa-APK
+          path: artifacts/*.apk
